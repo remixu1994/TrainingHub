@@ -12,10 +12,12 @@ import {
 
 import { prisma } from "@/lib/db";
 import { buildInsights } from "@/lib/insights";
+import { defaultLocale, getDictionary, type Locale } from "@/lib/i18n/config";
 import { getDefaultUser } from "@/lib/xunji/importer";
 
-export async function getDashboardData(rangeDays = 30) {
+export async function getDashboardData(rangeDays = 30, locale: Locale = defaultLocale) {
   const user = await getDefaultUser();
+  const t = getDictionary(locale);
   const now = new Date();
   const rangeStart = startOfDay(subDays(now, rangeDays - 1));
   const weekStart = startOfWeek(now, { weekStartsOn: 1 });
@@ -141,11 +143,11 @@ export async function getDashboardData(rangeDays = 30) {
     weeklyCardioSessions: currentValues[GoalMetric.CARDIO_SESSIONS],
     goals: goalsWithProgress.map((goal) => ({
       metric: goal.metric,
-      label: goal.label,
+      label: t.goalsByMetric[goal.metric] ?? goal.label,
       targetValue: goal.targetValue,
       currentValue: goal.currentValue,
     })),
-  });
+  }, locale);
 
   return {
     user,
@@ -158,7 +160,10 @@ export async function getDashboardData(rangeDays = 30) {
     },
     trendData,
     recentSessions,
-    goals: goalsWithProgress,
+    goals: goalsWithProgress.map((goal) => ({
+      ...goal,
+      label: t.goalsByMetric[goal.metric] ?? goal.label,
+    })),
     insights,
     syncStatus: {
       lastSyncedAt: syncStatus?.lastSyncedAt?.toISOString() ?? null,
@@ -170,8 +175,9 @@ export async function getDashboardData(rangeDays = 30) {
   };
 }
 
-export async function getAnalyticsData(rangeDays = 30) {
+export async function getAnalyticsData(rangeDays = 30, locale: Locale = defaultLocale) {
   const user = await getDefaultUser();
+  const t = getDictionary(locale);
   const now = new Date();
   const rangeStart = startOfDay(subDays(now, rangeDays - 1));
 
@@ -210,16 +216,7 @@ export async function getAnalyticsData(rangeDays = 30) {
   let totalVolume = 0;
 
   for (const session of sessions) {
-    const typeLabel =
-      session.sessionType === SessionType.STRENGTH
-        ? "\u529b\u91cf"
-        : session.sessionType === SessionType.CARDIO
-          ? "\u6709\u6c27"
-          : session.sessionType === SessionType.RECOVERY
-            ? "\u6062\u590d"
-            : session.sessionType === SessionType.MIXED
-              ? "\u6df7\u5408"
-              : "\u5176\u4ed6";
+    const typeLabel = t.sessionTypes[session.sessionType];
     typeMap.set(typeLabel, (typeMap.get(typeLabel) ?? 0) + 1);
 
     for (const exercise of session.exercises) {
@@ -238,7 +235,7 @@ export async function getAnalyticsData(rangeDays = 30) {
     .slice(0, 8)
     .map(([name, count]) => ({ name, count }));
 
-  const dashboard = await getDashboardData(rangeDays);
+  const dashboard = await getDashboardData(rangeDays, locale);
 
   return {
     user,
@@ -300,6 +297,7 @@ export async function getWorkoutList(params: {
     prisma.workoutSession.findMany({
       where,
       include: {
+        rawRecord: true,
         exercises: {
           include: {
             sets: true,
@@ -322,18 +320,20 @@ export async function getWorkoutList(params: {
   };
 }
 
-export async function getGoalsData() {
+export async function getGoalsData(locale: Locale = defaultLocale) {
   const user = await getDefaultUser();
+  const t = getDictionary(locale);
   const goals = await prisma.goal.findMany({
     where: { userId: user.id },
     orderBy: { createdAt: "asc" },
   });
-  const dashboard = await getDashboardData(30);
+  const dashboard = await getDashboardData(30, locale);
 
   return {
     user,
     goals: dashboard.goals.map((goal) => ({
       ...goal,
+      label: t.goalsByMetric[goal.metric] ?? goal.label,
       description: goals.find((item) => item.id === goal.id)?.description ?? null,
     })),
   };
@@ -362,7 +362,7 @@ export async function updateGoalValues(
 
 export async function getSyncPageData() {
   const user = await getDefaultUser();
-  const [source, runs, sessionCount, exerciseCount, rawCount] = await Promise.all([
+  const [source, runs, sessionCount, exerciseCount, rawCount, cacheCount, lastCache, fallbackCount] = await Promise.all([
     prisma.dataSource.findFirst({
       where: { userId: user.id },
       orderBy: { updatedAt: "desc" },
@@ -381,6 +381,14 @@ export async function getSyncPageData() {
       },
     }),
     prisma.rawWorkoutRecord.count({ where: { userId: user.id } }),
+    prisma.xunjiDayCache.count({ where: { userId: user.id } }),
+    prisma.xunjiDayCache.findFirst({
+      where: { userId: user.id },
+      orderBy: { fetchedAt: "desc" },
+    }),
+    prisma.xunjiDayCache.count({
+      where: { userId: user.id, source: "cache-fallback" },
+    }),
   ]);
 
   return {
@@ -391,6 +399,9 @@ export async function getSyncPageData() {
       sessionCount,
       exerciseCount,
       rawCount,
+      cacheCount,
+      fallbackCount,
     },
+    lastCache,
   };
 }

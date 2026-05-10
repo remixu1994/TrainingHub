@@ -12,7 +12,20 @@ type GoalItem = {
   unit: string;
 };
 
-export function GoalEditor({ goals }: { goals: GoalItem[] }) {
+type GoalEditorLabels = {
+  save: string;
+  saving: string;
+  saveSuccess: string;
+  saveFailed: string;
+};
+
+export function GoalEditor({
+  goals,
+  labels,
+}: {
+  goals: GoalItem[];
+  labels: GoalEditorLabels;
+}) {
   const router = useRouter();
   const initialState = useMemo(
     () =>
@@ -44,12 +57,12 @@ export function GoalEditor({ goals }: { goals: GoalItem[] }) {
       });
       const payload = await response.json();
       if (!response.ok) {
-        throw new Error(payload.error ?? "目标保存失败");
+        throw new Error(payload.error ?? labels.saveFailed);
       }
-      setMessage("目标已更新");
+      setMessage(labels.saveSuccess);
       router.refresh();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "目标保存失败");
+      setMessage(error instanceof Error ? error.message : labels.saveFailed);
     } finally {
       setPending(false);
     }
@@ -90,7 +103,7 @@ export function GoalEditor({ goals }: { goals: GoalItem[] }) {
           className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-70"
         >
           {pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          保存目标
+          {pending ? labels.saving : labels.save}
         </button>
         {message ? <span className="text-sm text-slate-500">{message}</span> : null}
       </div>

@@ -9,6 +9,7 @@ datasource db {
 
 enum DataSourceKind {
   XUNJI_JSON
+  XUNJI_API
 }
 
 enum SyncStatus {
@@ -67,6 +68,7 @@ model User {
   sessions          WorkoutSession[]
   goals             Goal[]
   dailyMetrics      DailyMetric[]
+  xunjiDayCaches    XunjiDayCache[]
   aiAnalysisRuns    AiAnalysisRun[]
   aiCoachThreads    AiCoachThread[]
   aiCoachMessages   AiCoachMessage[]
@@ -220,6 +222,22 @@ model DailyMetric {
   @@unique([userId, metricDate])
 }
 
+model XunjiDayCache {
+  id          String   @id @default(cuid())
+  userId      String
+  datestr     String
+  resJson     String
+  source      String
+  fetchedAt   DateTime
+  warning     String?
+  error       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, datestr])
+}
+
 model AiProviderConfig {
   id           String   @id @default(cuid())
   provider     String   @unique
@@ -235,6 +253,7 @@ model AiAnalysisRun {
   id             String          @id @default(cuid())
   userId         String
   rangeDays      Int
+  language       String          @default("zh-CN")
   provider       String
   model          String
   status         AiRunStatus     @default(RUNNING)
@@ -255,6 +274,7 @@ model AiCoachThread {
   analysisRunId String?
   title         String?
   rangeDays     Int
+  language      String           @default("zh-CN")
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
   user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)

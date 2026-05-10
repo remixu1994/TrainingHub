@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getCoachThread, normalizeRangeDays, sendCoachMessage } from "@/lib/ai/coach";
+import { resolveLocale, type Locale } from "@/lib/i18n/config";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export async function POST(request: Request) {
       analysisRunId?: string;
       rangeDays?: number;
       message?: string;
+      language?: Locale;
     };
 
     if (!payload.message?.trim()) {
@@ -37,6 +39,7 @@ export async function POST(request: Request) {
       analysisRunId: payload.analysisRunId,
       rangeDays: normalizeRangeDays(Number(payload.rangeDays ?? 30)),
       message: payload.message.trim(),
+      language: resolveLocale(payload.language),
     });
 
     return NextResponse.json(result);

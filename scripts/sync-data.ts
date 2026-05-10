@@ -1,9 +1,9 @@
 import "dotenv/config";
 
-import { syncUserFromDirectory } from "../src/lib/xunji/importer";
+import { syncUserFromXunjiApi } from "../src/lib/xunji/online-sync";
 
 async function main() {
-  const result = await syncUserFromDirectory("sun");
+  const result = await syncUserFromXunjiApi("sun", 30);
   console.log(JSON.stringify(result, null, 2));
 }
 

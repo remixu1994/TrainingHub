@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Bar,
   CartesianGrid,
   ComposedChart,
   Legend,
@@ -9,13 +10,14 @@ import {
   Tooltip,
   XAxis,
   YAxis,
-  Bar,
 } from "recharts";
 
 export function AnalyticsChart({
   data,
+  labels,
 }: {
   data: Array<{ date: string; workouts: number; calories: number }>;
+  labels: { calories: string; workoutCount: string };
 }) {
   return (
     <div className="h-80 w-full">
@@ -33,12 +35,12 @@ export function AnalyticsChart({
             }}
           />
           <Legend />
-          <Bar yAxisId="left" dataKey="calories" name="热量" fill="#2563eb" radius={[12, 12, 4, 4]} />
+          <Bar yAxisId="left" dataKey="calories" name={labels.calories} fill="#2563eb" radius={[12, 12, 4, 4]} />
           <Line
             yAxisId="right"
             type="monotone"
             dataKey="workouts"
-            name="训练次数"
+            name={labels.workoutCount}
             stroke="#16a34a"
             strokeWidth={3}
             dot={{ r: 3 }}

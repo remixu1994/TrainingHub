@@ -1,25 +1,27 @@
 import { GoalEditor } from "@/components/forms/goal-editor";
 import { getGoalsData } from "@/lib/analytics";
+import { getI18n } from "@/lib/i18n/server";
 import { clampPercent, formatMaybeNumber } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
 export default async function GoalsPage() {
-  const data = await getGoalsData();
+  const { locale, t } = await getI18n();
+  const data = await getGoalsData(locale);
 
   return (
     <div className="space-y-6">
       <section className="rounded-[2rem] border border-white/70 bg-white/80 p-6 shadow-xl shadow-slate-200/50">
-        <div className="text-sm font-semibold uppercase tracking-[0.3em] text-sky-600">目标计划</div>
-        <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950">围绕训练节奏设置可追踪目标</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-500">
-          目标数据保存在 SQLite 中，可直接在页面里编辑。完成度会根据当前周训练数据实时更新。
-        </p>
+        <div className="text-sm font-semibold uppercase tracking-[0.3em] text-sky-600">
+          {t.goals.eyebrow}
+        </div>
+        <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950">{t.goals.title}</h1>
+        <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-500">{t.goals.description}</p>
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[1.1fr_0.95fr]">
         <article className="rounded-[2rem] border border-white/70 bg-white/85 p-6 shadow-lg shadow-slate-200/50">
-          <h2 className="text-xl font-bold text-slate-950">当前目标完成度</h2>
+          <h2 className="text-xl font-bold text-slate-950">{t.goals.currentTitle}</h2>
           <div className="mt-5 space-y-4">
             {data.goals.map((goal) => {
               const progress = clampPercent(goal.progress);
@@ -28,12 +30,14 @@ export default async function GoalsPage() {
                   <div className="mb-2 flex items-center justify-between gap-4">
                     <div>
                       <div className="font-semibold text-slate-900">{goal.label}</div>
-                      <div className="text-sm text-slate-500">{goal.description ?? "目标将在训练数据足够后持续优化。"}</div>
+                      <div className="text-sm text-slate-500">
+                        {goal.description ?? t.goals.defaultDescription}
+                      </div>
                     </div>
                     <div className="text-right text-sm text-slate-500">
                       {goal.currentValue === null
-                        ? "缺少数据源"
-                        : `${formatMaybeNumber(goal.currentValue)} / ${formatMaybeNumber(goal.targetValue)} ${goal.unit}`}
+                        ? t.common.missingData
+                        : `${formatMaybeNumber(goal.currentValue, undefined, locale)} / ${formatMaybeNumber(goal.targetValue, undefined, locale)} ${goal.unit}`}
                     </div>
                   </div>
                   <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
@@ -49,10 +53,16 @@ export default async function GoalsPage() {
         </article>
 
         <article className="rounded-[2rem] border border-white/70 bg-white/85 p-6 shadow-lg shadow-slate-200/50">
-          <h2 className="text-xl font-bold text-slate-950">编辑目标</h2>
-          <p className="mt-2 text-sm text-slate-500">修改后的目标会直接写入数据库，并用于首页和分析页的完成度计算。</p>
+          <h2 className="text-xl font-bold text-slate-950">{t.goals.editTitle}</h2>
+          <p className="mt-2 text-sm text-slate-500">{t.goals.editDescription}</p>
           <div className="mt-5">
             <GoalEditor
+              labels={{
+                save: t.goals.save,
+                saving: t.goals.saving,
+                saveSuccess: t.goals.saveSuccess,
+                saveFailed: t.goals.saveFailed,
+              }}
               goals={data.goals.map((goal) => ({
                 id: goal.id,
                 metric: goal.metric,

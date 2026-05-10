@@ -6,6 +6,7 @@ import { parseJsonOrMarkdown } from "@/lib/ai/json";
 import { callMimoAnthropic } from "@/lib/ai/providers/mimo";
 import { buildAnalysisPrompt, buildChatSystemPrompt } from "@/lib/ai/prompts";
 import { prisma } from "@/lib/db";
+import { defaultLocale, resolveLocale, type Locale } from "@/lib/i18n/config";
 import { getDefaultUser } from "@/lib/xunji/importer";
 
 export function normalizeRangeDays(rangeDays: number) {
@@ -20,14 +21,16 @@ export async function getCoachStatus() {
   return status;
 }
 
-export async function getLatestAnalysis(rangeDays: number) {
+export async function getLatestAnalysis(rangeDays: number, locale: Locale = defaultLocale) {
   const user = await getDefaultUser();
   const normalizedRange = normalizeRangeDays(rangeDays);
+  const language = resolveLocale(locale);
   const [latest, history] = await Promise.all([
     prisma.aiAnalysisRun.findFirst({
       where: {
         userId: user.id,
         rangeDays: normalizedRange,
+        language,
         status: AiRunStatus.SUCCESS,
       },
       orderBy: { finishedAt: "desc" },
@@ -36,6 +39,7 @@ export async function getLatestAnalysis(rangeDays: number) {
       where: {
         userId: user.id,
         rangeDays: normalizedRange,
+        language,
       },
       orderBy: { startedAt: "desc" },
       take: 8,
@@ -48,21 +52,23 @@ export async function getLatestAnalysis(rangeDays: number) {
   };
 }
 
-export async function generateCoachAnalysis(rangeDays: number) {
+export async function generateCoachAnalysis(rangeDays: number, locale: Locale = defaultLocale) {
   const user = await getDefaultUser();
   const normalizedRange = normalizeRangeDays(rangeDays);
+  const language = resolveLocale(locale);
   const status = await getCoachStatus();
   if (!status.configured) {
     throw new Error(`AI coach is not configured. Missing: ${status.missing.join(", ")}`);
   }
 
   const context = await getCoachContext(normalizedRange);
-  const prompt = buildAnalysisPrompt(context);
+  const prompt = buildAnalysisPrompt(context, language);
 
   const run = await prisma.aiAnalysisRun.create({
     data: {
       userId: user.id,
       rangeDays: normalizedRange,
+      language,
       provider: "mimo",
       model: status.model!,
       status: AiRunStatus.RUNNING,
@@ -108,9 +114,11 @@ export async function sendCoachMessage(input: {
   message: string;
   threadId?: string;
   analysisRunId?: string;
+  language?: Locale;
 }) {
   const user = await getDefaultUser();
   const normalizedRange = normalizeRangeDays(input.rangeDays);
+  const language = resolveLocale(input.language ?? defaultLocale);
   const status = await getCoachStatus();
   if (!status.configured) {
     throw new Error(`AI coach is not configured. Missing: ${status.missing.join(", ")}`);
@@ -119,10 +127,10 @@ export async function sendCoachMessage(input: {
   const latestAnalysis =
     input.analysisRunId
       ? await prisma.aiAnalysisRun.findFirst({
-          where: { id: input.analysisRunId, userId: user.id },
+          where: { id: input.analysisRunId, userId: user.id, language },
         })
       : (
-          await getLatestAnalysis(normalizedRange)
+          await getLatestAnalysis(normalizedRange, language)
         ).latest;
 
   let thread = input.threadId
@@ -138,6 +146,7 @@ export async function sendCoachMessage(input: {
         userId: user.id,
         analysisRunId: latestAnalysis?.id ?? input.analysisRunId,
         rangeDays: normalizedRange,
+        language,
         title: input.message.slice(0, 48),
       },
       include: { messages: { orderBy: { createdAt: "asc" } } },
@@ -164,7 +173,7 @@ export async function sendCoachMessage(input: {
     : latestAnalysis?.resultMarkdown ?? null;
 
   const response = await callMimoAnthropic({
-    system: buildChatSystemPrompt(context, latestResult),
+    system: buildChatSystemPrompt(context, latestResult, language),
     messages: [...priorMessages, { role: "user", content: input.message }],
   });
 
@@ -182,6 +191,7 @@ export async function sendCoachMessage(input: {
     data: {
       analysisRunId: latestAnalysis?.id ?? thread.analysisRunId,
       rangeDays: normalizedRange,
+      language,
     },
   });
 

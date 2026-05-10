@@ -136,6 +136,20 @@ CREATE TABLE IF NOT EXISTS "DailyMetric" (
     CONSTRAINT "DailyMetric_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS "XunjiDayCache" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "datestr" TEXT NOT NULL,
+    "resJson" TEXT NOT NULL,
+    "source" TEXT NOT NULL,
+    "fetchedAt" DATETIME NOT NULL,
+    "warning" TEXT,
+    "error" TEXT,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL,
+    CONSTRAINT "XunjiDayCache_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
 CREATE UNIQUE INDEX IF NOT EXISTS "User_slug_key" ON "User"("slug");
 CREATE UNIQUE INDEX IF NOT EXISTS "DataSource_userId_rootPath_key" ON "DataSource"("userId", "rootPath");
 CREATE UNIQUE INDEX IF NOT EXISTS "RawWorkoutRecord_userId_identityKey_key" ON "RawWorkoutRecord"("userId", "identityKey");
@@ -146,6 +160,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "WorkoutExercise_sessionId_orderIndex_key" ON 
 CREATE UNIQUE INDEX IF NOT EXISTS "WorkoutSet_exerciseId_setIndex_key" ON "WorkoutSet"("exerciseId", "setIndex");
 CREATE UNIQUE INDEX IF NOT EXISTS "Goal_userId_metric_key" ON "Goal"("userId", "metric");
 CREATE UNIQUE INDEX IF NOT EXISTS "DailyMetric_userId_metricDate_key" ON "DailyMetric"("userId", "metricDate");
+CREATE UNIQUE INDEX IF NOT EXISTS "XunjiDayCache_userId_datestr_key" ON "XunjiDayCache"("userId", "datestr");
 
 CREATE TABLE IF NOT EXISTS "AiProviderConfig" (
     "id" TEXT NOT NULL PRIMARY KEY,
@@ -162,6 +177,7 @@ CREATE TABLE IF NOT EXISTS "AiAnalysisRun" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "userId" TEXT NOT NULL,
     "rangeDays" INTEGER NOT NULL,
+    "language" TEXT NOT NULL DEFAULT 'zh-CN',
     "provider" TEXT NOT NULL,
     "model" TEXT NOT NULL,
     "status" TEXT NOT NULL DEFAULT 'RUNNING',
@@ -181,6 +197,7 @@ CREATE TABLE IF NOT EXISTS "AiCoachThread" (
     "analysisRunId" TEXT,
     "title" TEXT,
     "rangeDays" INTEGER NOT NULL,
+    "language" TEXT NOT NULL DEFAULT 'zh-CN',
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
     CONSTRAINT "AiCoachThread_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE,

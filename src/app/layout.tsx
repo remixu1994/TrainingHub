@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist_Mono, Noto_Sans_SC } from "next/font/google";
 
 import { AppShell } from "@/components/layout/app-shell";
+import { getI18n } from "@/lib/i18n/server";
 
 import "./globals.css";
 
@@ -17,19 +18,23 @@ const mono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Sun 训练日记数据中心",
-  description: "集中展示讯记导出的训练、热量、目标完成度与同步状态。",
+  title: "Sun Training Hub",
+  description: "Personal fitness data center for Xunji workouts, goals, analytics, and sync status.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const { locale, t } = await getI18n();
+
   return (
-    <html lang="zh-CN" className={`${sans.variable} ${mono.variable}`}>
+    <html lang={locale} className={`${sans.variable} ${mono.variable}`}>
       <body className="font-sans">
-        <AppShell>{children}</AppShell>
+        <AppShell locale={locale} t={t}>
+          {children}
+        </AppShell>
       </body>
     </html>
   );

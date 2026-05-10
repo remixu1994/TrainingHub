@@ -13,8 +13,10 @@ import {
 
 export function TrendBarChart({
   data,
+  label = "Calories",
 }: {
   data: Array<{ date: string; calories: number; count?: number }>;
+  label?: string;
 }) {
   return (
     <div className="h-72 w-full">
@@ -31,7 +33,7 @@ export function TrendBarChart({
               boxShadow: "0 12px 34px rgba(15,23,42,0.14)",
             }}
           />
-          <Bar dataKey="calories" radius={[14, 14, 4, 4]}>
+          <Bar dataKey="calories" name={label} radius={[14, 14, 4, 4]}>
             {data.map((entry, index) => (
               <Cell
                 key={`${entry.date}-${index}`}

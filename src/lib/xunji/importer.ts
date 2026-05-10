@@ -125,13 +125,14 @@ async function ensureUser(userSlug: string) {
   return user;
 }
 
-async function upsertSessionData(params: {
+export async function upsertSessionData(params: {
   userId: string;
   sourceFile: string;
   payload: string;
   rawLine: string;
+  sourceType?: DataSourceKind;
 }) {
-  const { userId, sourceFile, payload, rawLine } = params;
+  const { userId, sourceFile, payload, rawLine, sourceType = DataSourceKind.XUNJI_JSON } = params;
   let parsed: ReturnType<typeof parseWorkoutLine>;
   let parseError: string | undefined;
 
@@ -200,6 +201,7 @@ async function upsertSessionData(params: {
       sessionDate: parsed.sessionDate,
       title: parsed.title,
       note: parsed.note,
+      sourceType,
       sessionType: parsed.sessionType,
       startAt: parsed.trainStart,
       endAt: parsed.trainEnd,
@@ -216,7 +218,7 @@ async function upsertSessionData(params: {
       sessionDate: parsed.sessionDate,
       title: parsed.title,
       note: parsed.note,
-      sourceType: DataSourceKind.XUNJI_JSON,
+      sourceType,
       sessionType: parsed.sessionType,
       startAt: parsed.trainStart,
       endAt: parsed.trainEnd,
@@ -275,6 +277,8 @@ async function upsertSessionData(params: {
     sessionId: session.id,
     hasError: Boolean(parseError),
     setCount,
+    identityKey: parsed.identityKey,
+    datestr: parsed.datestr,
   };
 }
 

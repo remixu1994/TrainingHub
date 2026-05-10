@@ -11,17 +11,27 @@ import {
   LayoutDashboard,
 } from "lucide-react";
 
+import { LanguageSwitcher } from "@/components/layout/language-switcher";
+import type { Dictionary, Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { href: "/", label: "数据总览", icon: LayoutDashboard },
-  { href: "/analytics", label: "训练分析", icon: BarChart3 },
-  { href: "/workouts", label: "运动记录", icon: Dumbbell },
-  { href: "/goals", label: "目标计划", icon: Goal },
-  { href: "/sync", label: "数据同步", icon: DatabaseZap },
-];
+  { href: "/", key: "dashboard", icon: LayoutDashboard },
+  { href: "/analytics", key: "analytics", icon: BarChart3 },
+  { href: "/workouts", key: "workouts", icon: Dumbbell },
+  { href: "/goals", key: "goals", icon: Goal },
+  { href: "/sync", key: "sync", icon: DatabaseZap },
+] as const;
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  locale,
+  t,
+}: {
+  children: React.ReactNode;
+  locale: Locale;
+  t: Dictionary;
+}) {
   const pathname = usePathname();
 
   return (
@@ -33,8 +43,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               S
             </div>
             <div>
-              <div className="font-semibold tracking-wide">Sun Training Hub</div>
-              <div className="text-sm text-slate-400">个人健身数据中心</div>
+              <div className="font-semibold tracking-wide">{t.common.appName}</div>
+              <div className="text-sm text-slate-400">{t.common.appSubtitle}</div>
             </div>
           </div>
 
@@ -55,21 +65,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   )}
                 >
                   <Icon className="h-4 w-4" />
-                  {item.label}
+                  {t.shell.nav[item.key]}
                 </Link>
               );
             })}
           </nav>
 
+          <LanguageSwitcher locale={locale} label={t.shell.language} />
+
           <div className="mt-8 rounded-3xl border border-white/10 bg-white/5 p-5">
             <div className="mb-2 flex items-center gap-2 text-sm text-slate-300">
               <Activity className="h-4 w-4 text-emerald-400" />
-              本周活跃指数
+              {t.shell.activeTitle}
             </div>
             <div className="text-4xl font-black tracking-tight">74%</div>
-            <p className="mt-3 text-sm leading-6 text-slate-400">
-              训练记录已接入本地数据库。接下来可以把注意力放在训练频率、热量和项目分布上。
-            </p>
+            <p className="mt-3 text-sm leading-6 text-slate-400">{t.shell.activeBody}</p>
           </div>
         </aside>
 

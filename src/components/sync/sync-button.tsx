@@ -6,12 +6,19 @@ import { LoaderCircle, RefreshCw } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
+export type SyncButtonLabels = {
+  label: string;
+  pending: string;
+  failed: string;
+  completed: string;
+};
+
 export function SyncButton({
   className,
-  label = "导入讯记数据",
+  labels,
 }: {
   className?: string;
-  label?: string;
+  labels: SyncButtonLabels;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -26,12 +33,12 @@ export function SyncButton({
       });
       const payload = await response.json();
       if (!response.ok) {
-        throw new Error(payload.error ?? "同步失败");
+        throw new Error(payload.error ?? labels.failed);
       }
-      setMessage(payload.message ?? "同步完成");
+      setMessage(payload.message ?? labels.completed);
       router.refresh();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "同步失败");
+      setMessage(error instanceof Error ? error.message : labels.failed);
     } finally {
       setPending(false);
     }
@@ -49,7 +56,7 @@ export function SyncButton({
         )}
       >
         {pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-        {pending ? "正在同步..." : label}
+        {pending ? labels.pending : labels.label}
       </button>
       {message ? <p className="text-sm text-slate-500">{message}</p> : null}
     </div>

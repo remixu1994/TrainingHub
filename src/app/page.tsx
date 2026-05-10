@@ -4,6 +4,7 @@ import { ArrowRight, Search } from "lucide-react";
 import { TrendBarChart } from "@/components/charts/trend-bar-chart";
 import { SyncButton } from "@/components/sync/sync-button";
 import { getDashboardData } from "@/lib/analytics";
+import { getI18n } from "@/lib/i18n/server";
 import { clampPercent, formatDuration, formatMaybeNumber } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,14 @@ export default async function Home({
 }) {
   const params = (await searchParams) ?? {};
   const range = [7, 30, 90].includes(Number(params.range)) ? Number(params.range) : 30;
-  const dashboard = await getDashboardData(range);
+  const { locale, t } = await getI18n();
+  const dashboard = await getDashboardData(range, locale);
+  const sourceName =
+    dashboard.syncStatus.rootPath === "xunji-api"
+      ? locale === "zh-CN"
+        ? "训记在线 API"
+        : "Xunji online API"
+      : t.dashboard.sourceName;
 
   return (
     <div className="space-y-6">
@@ -23,13 +31,13 @@ export default async function Home({
         <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
           <div>
             <div className="mb-2 text-sm font-semibold uppercase tracking-[0.3em] text-sky-600">
-              Sun 训练日记
+              {t.dashboard.eyebrow}
             </div>
             <h1 className="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
-              健身数据总览
+              {t.dashboard.title}
             </h1>
             <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-500 sm:text-base">
-              把讯记训练记录集中到一个面板里，持续查看训练次数、热量趋势、目标完成度和最近同步状态。
+              {t.dashboard.description}
             </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -37,11 +45,18 @@ export default async function Home({
               <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 name="q"
-                placeholder="搜索训练记录、动作或日期"
+                placeholder={t.dashboard.searchPlaceholder}
                 className="w-full rounded-full border border-slate-200 bg-slate-50 py-3 pl-11 pr-4 text-sm outline-none transition focus:border-sky-500 sm:w-80"
               />
             </form>
-            <SyncButton />
+            <SyncButton
+              labels={{
+                label: t.sync.import,
+                pending: t.sync.syncing,
+                failed: t.sync.failed,
+                completed: t.sync.completed,
+              }}
+            />
           </div>
         </div>
       </section>
@@ -49,30 +64,30 @@ export default async function Home({
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {[
           {
-            label: "本周训练次数",
-            value: `${dashboard.kpis.weeklyWorkoutCount} 次`,
-            helper: "基于本周真实入库训练",
+            label: t.dashboard.weeklyWorkouts,
+            value: `${dashboard.kpis.weeklyWorkoutCount} ${t.common.times}`,
+            helper: t.dashboard.weeklyWorkoutsHelper,
           },
           {
-            label: "总消耗热量",
-            value: `${formatMaybeNumber(dashboard.kpis.totalCalories)} kcal`,
-            helper: `${range} 天窗口统计`,
+            label: t.dashboard.totalCalories,
+            value: `${formatMaybeNumber(dashboard.kpis.totalCalories, undefined, locale)} kcal`,
+            helper: `${range} ${t.dashboard.rangeHelper}`,
           },
           {
-            label: "平均心率",
+            label: t.dashboard.averageHeartRate,
             value:
               dashboard.kpis.averageBpm === null
-                ? "暂无数据"
+                ? t.common.noData
                 : `${dashboard.kpis.averageBpm} bpm`,
-            helper: "来自可解析心率字段",
+            helper: t.dashboard.averageHeartRateHelper,
           },
           {
-            label: "体重变化",
+            label: t.dashboard.weightChange,
             value:
               dashboard.kpis.weightChange === null
-                ? "暂无数据"
+                ? t.common.noData
                 : `${dashboard.kpis.weightChange > 0 ? "+" : ""}${dashboard.kpis.weightChange} kg`,
-            helper: "未同步体重时显示为空",
+            helper: t.dashboard.weightChangeHelper,
           },
         ].map((item) => (
           <article
@@ -91,8 +106,8 @@ export default async function Home({
           <article className="rounded-[2rem] border border-white/70 bg-white/85 p-6 shadow-lg shadow-slate-200/50">
             <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="text-xl font-bold text-slate-950">训练消耗趋势</h2>
-                <p className="mt-1 text-sm text-slate-500">按日期观察热量消耗和训练密度。</p>
+                <h2 className="text-xl font-bold text-slate-950">{t.dashboard.trendTitle}</h2>
+                <p className="mt-1 text-sm text-slate-500">{t.dashboard.trendDescription}</p>
               </div>
               <div className="inline-flex rounded-full bg-slate-100 p-1">
                 {[7, 30, 90].map((item) => (
@@ -103,22 +118,22 @@ export default async function Home({
                       item === range ? "bg-white text-sky-600 shadow-sm" : "text-slate-500"
                     }`}
                   >
-                    {item} 天
+                    {item} {t.common.days}
                   </Link>
                 ))}
               </div>
             </div>
-            <TrendBarChart data={dashboard.trendData} />
+            <TrendBarChart data={dashboard.trendData} label={t.analytics.calories} />
           </article>
 
           <article className="rounded-[2rem] border border-white/70 bg-white/85 p-6 shadow-lg shadow-slate-200/50">
             <div className="mb-5 flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-bold text-slate-950">最近训练记录</h2>
-                <p className="mt-1 text-sm text-slate-500">最近同步进数据库的训练会话。</p>
+                <h2 className="text-xl font-bold text-slate-950">{t.dashboard.recentTitle}</h2>
+                <p className="mt-1 text-sm text-slate-500">{t.dashboard.recentDescription}</p>
               </div>
               <Link href="/workouts" className="text-sm font-semibold text-sky-600">
-                查看全部
+                {t.common.viewAll}
               </Link>
             </div>
             <div className="space-y-3">
@@ -130,9 +145,9 @@ export default async function Home({
                   <div>
                     <div className="text-base font-semibold text-slate-950">{session.title}</div>
                     <div className="mt-1 text-sm text-slate-500">
-                      {session.sessionDate.toLocaleDateString("zh-CN")} · {formatDuration(session.durationSec)} ·{" "}
-                      {session.distanceKm ? `${session.distanceKm.toFixed(2)} km` : "无距离"} ·{" "}
-                      {session.calories ? `${Math.round(session.calories)} kcal` : "无热量"}
+                      {session.sessionDate.toLocaleDateString(locale)} · {formatDuration(session.durationSec, locale)} ·{" "}
+                      {session.distanceKm ? `${session.distanceKm.toFixed(2)} km` : t.dashboard.noDistance} ·{" "}
+                      {session.calories ? `${Math.round(session.calories)} kcal` : t.dashboard.noCalories}
                     </div>
                     {session.note ? (
                       <div className="mt-2 text-sm text-slate-500">{session.note}</div>
@@ -140,7 +155,7 @@ export default async function Home({
                   </div>
                   <div className="inline-flex items-start justify-start">
                     <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                      已同步
+                      {t.common.synced}
                     </span>
                   </div>
                 </div>
@@ -151,8 +166,8 @@ export default async function Home({
 
         <div className="space-y-6">
           <article className="rounded-[2rem] border border-white/70 bg-white/85 p-6 shadow-lg shadow-slate-200/50">
-            <h2 className="text-xl font-bold text-slate-950">目标完成度</h2>
-            <p className="mt-1 text-sm text-slate-500">根据当前周训练数据动态计算。</p>
+            <h2 className="text-xl font-bold text-slate-950">{t.dashboard.goalsTitle}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t.dashboard.goalsDescription}</p>
             <div className="mt-5 space-y-4">
               {dashboard.goals.map((goal) => {
                 const progress = clampPercent(goal.progress);
@@ -162,8 +177,8 @@ export default async function Home({
                       <span className="font-semibold text-slate-800">{goal.label}</span>
                       <span className="text-slate-500">
                         {goal.currentValue === null
-                          ? "缺少数据源"
-                          : `${formatMaybeNumber(goal.currentValue)} / ${formatMaybeNumber(goal.targetValue)}`}
+                          ? t.common.missingData
+                          : `${formatMaybeNumber(goal.currentValue, undefined, locale)} / ${formatMaybeNumber(goal.targetValue, undefined, locale)}`}
                       </span>
                     </div>
                     <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
@@ -179,7 +194,7 @@ export default async function Home({
           </article>
 
           <article className="rounded-[2rem] border border-sky-100 bg-[linear-gradient(135deg,rgba(239,246,255,0.95),rgba(236,253,245,0.95))] p-6 shadow-lg shadow-slate-200/40">
-            <h2 className="text-xl font-bold text-slate-950">智能建议</h2>
+            <h2 className="text-xl font-bold text-slate-950">{t.dashboard.insightsTitle}</h2>
             <div className="mt-4 space-y-4">
               {dashboard.insights.map((item) => (
                 <div key={item.title} className="rounded-[1.4rem] bg-white/80 p-4">
@@ -191,30 +206,30 @@ export default async function Home({
           </article>
 
           <article className="rounded-[2rem] border border-white/70 bg-white/85 p-6 shadow-lg shadow-slate-200/50">
-            <h2 className="text-xl font-bold text-slate-950">数据同步状态</h2>
+            <h2 className="text-xl font-bold text-slate-950">{t.dashboard.syncTitle}</h2>
             <div className="mt-5 space-y-3 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-slate-500">最近同步时间</span>
+                <span className="text-slate-500">{t.dashboard.lastSync}</span>
                 <span className="font-semibold text-slate-900">
                   {dashboard.syncStatus.lastSyncedAt
-                    ? new Date(dashboard.syncStatus.lastSyncedAt).toLocaleString("zh-CN")
-                    : "尚未同步"}
+                    ? new Date(dashboard.syncStatus.lastSyncedAt).toLocaleString(locale)
+                    : t.common.neverSynced}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-500">数据来源</span>
-                <span className="font-semibold text-slate-900">讯记 JSON 目录</span>
+                <span className="text-slate-500">{t.dashboard.source}</span>
+                <span className="font-semibold text-slate-900">{sourceName}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-500">记录总数</span>
+                <span className="text-slate-500">{t.dashboard.totalRecords}</span>
                 <span className="font-semibold text-slate-900">
-                  {dashboard.syncStatus.totalSessionCount} 条
+                  {dashboard.syncStatus.totalSessionCount} {t.common.records}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-500">同步目录</span>
+                <span className="text-slate-500">{t.dashboard.syncRoot}</span>
                 <span className="max-w-[60%] truncate text-right font-medium text-slate-700">
-                  {dashboard.syncStatus.rootPath ?? "未配置"}
+                  {dashboard.syncStatus.rootPath ?? t.common.notConfigured}
                 </span>
               </div>
             </div>
@@ -222,7 +237,7 @@ export default async function Home({
               href="/sync"
               className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-sky-600"
             >
-              查看同步详情
+              {t.dashboard.syncDetails}
               <ArrowRight className="h-4 w-4" />
             </Link>
           </article>

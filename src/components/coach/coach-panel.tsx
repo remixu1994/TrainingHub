@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { Bot, LoaderCircle, MessageSquare, RefreshCw, Send, Sparkles } from "lucide-react";
 
+import { interpolate, type Dictionary, type Locale } from "@/lib/i18n/config";
+
 type CoachStatus = {
   configured: boolean;
   provider: string;
@@ -15,6 +17,7 @@ type CoachStatus = {
 type AnalysisRun = {
   id: string;
   rangeDays: number;
+  language?: string;
   provider: string;
   model: string;
   status: string;
@@ -51,8 +54,8 @@ function parseAnalysis(run: AnalysisRun | null): AnalysisResult | null {
   }
 }
 
-function BulletList({ items }: { items?: string[] }) {
-  if (!items?.length) return <p className="text-sm text-slate-500">暂无内容</p>;
+function BulletList({ items, emptyLabel }: { items?: string[]; emptyLabel: string }) {
+  if (!items?.length) return <p className="text-sm text-slate-500">{emptyLabel}</p>;
   return (
     <div className="space-y-2">
       {items.map((item, index) => (
@@ -66,10 +69,14 @@ function BulletList({ items }: { items?: string[] }) {
 
 export function CoachPanel({
   rangeDays,
+  locale,
+  t,
   initialStatus,
   initialAnalysis,
 }: {
   rangeDays: number;
+  locale: Locale;
+  t: Dictionary["coach"];
   initialStatus: CoachStatus;
   initialAnalysis: AnalysisRun | null;
 }) {
@@ -91,13 +98,13 @@ export function CoachPanel({
       const response = await fetch("/api/coach/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rangeDays }),
+        body: JSON.stringify({ rangeDays, language: locale }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error ?? "生成失败");
+      if (!response.ok) throw new Error(payload.error ?? t.generateFailed);
       setAnalysis(payload);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "生成失败");
+      setError(err instanceof Error ? err.message : t.generateFailed);
     } finally {
       setAnalysisPending(false);
     }
@@ -127,14 +134,15 @@ export function CoachPanel({
           analysisRunId: analysis?.id,
           rangeDays,
           message: text,
+          language: locale,
         }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error ?? "发送失败");
+      if (!response.ok) throw new Error(payload.error ?? t.sendFailed);
       setThreadId(payload.threadId);
       setMessages((current) => [...current, payload.message]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "发送失败");
+      setError(err instanceof Error ? err.message : t.sendFailed);
     } finally {
       setChatPending(false);
     }
@@ -147,11 +155,11 @@ export function CoachPanel({
           <div>
             <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-700">
               <Sparkles className="h-3.5 w-3.5" />
-              MiMo AI Coach
+              {t.badge}
             </div>
-            <h2 className="text-xl font-bold text-slate-950">AI 教练报告</h2>
+            <h2 className="text-xl font-bold text-slate-950">{t.reportTitle}</h2>
             <p className="mt-1 text-sm leading-6 text-slate-500">
-              基于最近 {rangeDays} 天训练数据，聚焦增肌计划、训练容量和恢复节奏。
+              {interpolate(t.reportDescription, { rangeDays })}
             </p>
           </div>
           <button
@@ -161,13 +169,13 @@ export function CoachPanel({
             className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {analysisPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            {analysis ? "重新生成" : "生成分析"}
+            {analysisPending ? t.generating : analysis ? t.regenerate : t.generate}
           </button>
         </div>
 
         {!status.configured ? (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">
-            AI 教练未配置。缺少环境变量：{status.missing.join("、")}。
+            {interpolate(t.notConfigured, { missing: status.missing.join(", ") })}
           </div>
         ) : null}
         {error ? (
@@ -179,21 +187,21 @@ export function CoachPanel({
         {parsed ? (
           <div className="space-y-5">
             <div className="rounded-2xl bg-slate-50 p-4">
-              <div className="mb-2 text-sm font-semibold text-slate-900">总结</div>
+              <div className="mb-2 text-sm font-semibold text-slate-900">{t.summary}</div>
               <p className="text-sm leading-6 text-slate-600">{parsed.summary}</p>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <div>
-                <h3 className="mb-3 text-sm font-semibold text-slate-900">优势</h3>
-                <BulletList items={parsed.strengths} />
+                <h3 className="mb-3 text-sm font-semibold text-slate-900">{t.strengths}</h3>
+                <BulletList items={parsed.strengths} emptyLabel={t.noContent} />
               </div>
               <div>
-                <h3 className="mb-3 text-sm font-semibold text-slate-900">风险</h3>
-                <BulletList items={parsed.risks} />
+                <h3 className="mb-3 text-sm font-semibold text-slate-900">{t.risks}</h3>
+                <BulletList items={parsed.risks} emptyLabel={t.noContent} />
               </div>
             </div>
             <div>
-              <h3 className="mb-3 text-sm font-semibold text-slate-900">增肌诊断</h3>
+              <h3 className="mb-3 text-sm font-semibold text-slate-900">{t.hypertrophyDiagnosis}</h3>
               <div className="grid gap-3 md:grid-cols-2">
                 {Object.entries(parsed.hypertrophyDiagnosis ?? {}).map(([key, value]) => (
                   <div key={key} className="rounded-xl bg-slate-50 p-3">
@@ -205,25 +213,25 @@ export function CoachPanel({
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <div>
-                <h3 className="mb-3 text-sm font-semibold text-slate-900">下阶段计划</h3>
-                <BulletList items={parsed.nextPlan} />
+                <h3 className="mb-3 text-sm font-semibold text-slate-900">{t.nextPlan}</h3>
+                <BulletList items={parsed.nextPlan} emptyLabel={t.noContent} />
               </div>
               <div>
-                <h3 className="mb-3 text-sm font-semibold text-slate-900">周结构建议</h3>
-                <BulletList items={parsed.weeklyStructure} />
+                <h3 className="mb-3 text-sm font-semibold text-slate-900">{t.weeklyStructure}</h3>
+                <BulletList items={parsed.weeklyStructure} emptyLabel={t.noContent} />
               </div>
               <div>
-                <h3 className="mb-3 text-sm font-semibold text-slate-900">动作调整</h3>
-                <BulletList items={parsed.exerciseAdjustments} />
+                <h3 className="mb-3 text-sm font-semibold text-slate-900">{t.exerciseAdjustments}</h3>
+                <BulletList items={parsed.exerciseAdjustments} emptyLabel={t.noContent} />
               </div>
               <div>
-                <h3 className="mb-3 text-sm font-semibold text-slate-900">恢复建议</h3>
-                <BulletList items={parsed.recoveryAdvice} />
+                <h3 className="mb-3 text-sm font-semibold text-slate-900">{t.recoveryAdvice}</h3>
+                <BulletList items={parsed.recoveryAdvice} emptyLabel={t.noContent} />
               </div>
             </div>
             <div>
-              <h3 className="mb-3 text-sm font-semibold text-slate-900">数据限制</h3>
-              <BulletList items={parsed.dataLimitations} />
+              <h3 className="mb-3 text-sm font-semibold text-slate-900">{t.dataLimitations}</h3>
+              <BulletList items={parsed.dataLimitations} emptyLabel={t.noContent} />
             </div>
           </div>
         ) : analysis?.resultMarkdown ? (
@@ -232,7 +240,7 @@ export function CoachPanel({
           </pre>
         ) : (
           <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">
-            还没有 AI 报告。配置 MiMo 后点击“生成分析”。
+            {t.emptyReport}
           </div>
         )}
       </article>
@@ -243,8 +251,8 @@ export function CoachPanel({
             <Bot className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-slate-950">追问教练</h2>
-            <p className="text-sm text-slate-500">围绕当前时间范围继续拆训练计划。</p>
+            <h2 className="text-xl font-bold text-slate-950">{t.askTitle}</h2>
+            <p className="text-sm text-slate-500">{t.askDescription}</p>
           </div>
         </div>
 
@@ -252,7 +260,7 @@ export function CoachPanel({
           {messages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center text-sm text-slate-500">
               <MessageSquare className="mb-3 h-8 w-8 text-slate-300" />
-              可以问：下一周腿部和背部怎么安排？力量训练容量是否够增肌？
+              {t.askEmpty}
             </div>
           ) : (
             messages.map((message) => (
@@ -271,7 +279,7 @@ export function CoachPanel({
           {chatPending ? (
             <div className="mr-auto inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm text-slate-500 shadow-sm">
               <LoaderCircle className="h-4 w-4 animate-spin" />
-              教练正在分析
+              {t.sending}
             </div>
           ) : null}
         </div>
@@ -281,14 +289,14 @@ export function CoachPanel({
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             disabled={!status.configured || chatPending}
-            placeholder={status.configured ? "输入你的训练问题" : "请先配置 MiMo 环境变量"}
+            placeholder={status.configured ? t.inputPlaceholder : t.disabledPlaceholder}
             className="min-w-0 flex-1 rounded-full border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-sky-500 disabled:opacity-60"
           />
           <button
             type="submit"
             disabled={!status.configured || chatPending || !question.trim()}
             className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-sky-600 text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
-            aria-label="发送"
+            aria-label={t.send}
           >
             <Send className="h-4 w-4" />
           </button>

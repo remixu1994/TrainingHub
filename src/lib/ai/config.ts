@@ -9,17 +9,22 @@ export type MimoConfig = {
   maxTokens: number;
 };
 
+export function normalizeMimoModel(model: string) {
+  return model.trim().toLowerCase();
+}
+
 export function getMimoConfigStatus() {
   const missing: string[] = [];
   if (!process.env.MIMO_API_KEY) missing.push("MIMO_API_KEY");
   if (!process.env.MIMO_BASE_URL) missing.push("MIMO_BASE_URL");
   if (!process.env.MIMO_MODEL) missing.push("MIMO_MODEL");
+  const model = process.env.MIMO_MODEL ? normalizeMimoModel(process.env.MIMO_MODEL) : null;
 
   return {
     configured: missing.length === 0,
     provider: "mimo",
     baseUrl: process.env.MIMO_BASE_URL ?? null,
-    model: process.env.MIMO_MODEL ?? null,
+    model,
     apiKeyEnv: "MIMO_API_KEY",
     missing,
   };
@@ -34,7 +39,7 @@ export function getMimoConfig(): MimoConfig {
   return {
     provider: "mimo",
     baseUrl: process.env.MIMO_BASE_URL!,
-    model: process.env.MIMO_MODEL!,
+    model: normalizeMimoModel(process.env.MIMO_MODEL!),
     apiKey: process.env.MIMO_API_KEY!,
     apiKeyEnv: "MIMO_API_KEY",
     maxTokens: Number(process.env.MIMO_MAX_TOKENS ?? "4096"),
