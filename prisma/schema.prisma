@@ -1,0 +1,274 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum DataSourceKind {
+  XUNJI_JSON
+}
+
+enum SyncStatus {
+  IDLE
+  RUNNING
+  SUCCESS
+  PARTIAL
+  FAILED
+}
+
+enum SessionType {
+  STRENGTH
+  CARDIO
+  RECOVERY
+  MIXED
+  UNKNOWN
+}
+
+enum ExerciseType {
+  STRENGTH
+  CARDIO
+  RECOVERY
+  UNKNOWN
+}
+
+enum GoalMetric {
+  WEEKLY_WORKOUTS
+  WEEKLY_CALORIES
+  STRENGTH_SESSIONS
+  CARDIO_SESSIONS
+  FAT_LOSS
+}
+
+enum AiRunStatus {
+  RUNNING
+  SUCCESS
+  FAILED
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+model User {
+  id                String             @id @default(cuid())
+  slug              String             @unique
+  displayName       String
+  isActive          Boolean            @default(false)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  dataSources       DataSource[]
+  syncRuns          SyncRun[]
+  rawRecords        RawWorkoutRecord[]
+  sessions          WorkoutSession[]
+  goals             Goal[]
+  dailyMetrics      DailyMetric[]
+  aiAnalysisRuns    AiAnalysisRun[]
+  aiCoachThreads    AiCoachThread[]
+  aiCoachMessages   AiCoachMessage[]
+}
+
+model DataSource {
+  id             String         @id @default(cuid())
+  userId         String
+  kind           DataSourceKind
+  rootPath       String
+  lastSyncedAt   DateTime?
+  lastStatus     SyncStatus     @default(IDLE)
+  lastMessage    String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  syncRuns       SyncRun[]
+
+  @@unique([userId, rootPath])
+}
+
+model SyncRun {
+  id              String      @id @default(cuid())
+  userId          String
+  dataSourceId    String
+  status          SyncStatus  @default(RUNNING)
+  startedAt       DateTime    @default(now())
+  finishedAt      DateTime?
+  scannedFiles    Int         @default(0)
+  importedRecords Int         @default(0)
+  importedDays    Int         @default(0)
+  importedSets    Int         @default(0)
+  failedRecords   Int         @default(0)
+  summary         String?
+  errorLog        String?
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dataSource      DataSource  @relation(fields: [dataSourceId], references: [id], onDelete: Cascade)
+}
+
+model RawWorkoutRecord {
+  id          String         @id @default(cuid())
+  userId      String
+  sourceFile  String
+  sessionDate DateTime
+  identityKey String
+  localId     String?
+  rawLineHash String
+  trainStart  DateTime?
+  trainEnd    DateTime?
+  rawLine     String
+  payload     String?
+  parseError  String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session     WorkoutSession?
+
+  @@unique([userId, identityKey])
+  @@unique([userId, sessionDate, rawLineHash])
+}
+
+model WorkoutSession {
+  id           String            @id @default(cuid())
+  userId       String
+  rawRecordId  String            @unique
+  identityKey  String
+  localId      String?
+  sessionDate  DateTime
+  title        String
+  note         String?
+  sourceType   DataSourceKind    @default(XUNJI_JSON)
+  sessionType  SessionType       @default(UNKNOWN)
+  startAt      DateTime?
+  endAt        DateTime?
+  durationSec  Int?
+  calories     Float?
+  distanceKm   Float?
+  avgBpm       Int?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rawRecord    RawWorkoutRecord  @relation(fields: [rawRecordId], references: [id], onDelete: Cascade)
+  exercises    WorkoutExercise[]
+
+  @@unique([userId, identityKey])
+}
+
+model WorkoutExercise {
+  id          String         @id @default(cuid())
+  sessionId   String
+  orderIndex  Int
+  name        String
+  exerciseType ExerciseType  @default(UNKNOWN)
+  durationSec Int?
+  distanceKm  Float?
+  calories    Float?
+  bpm         Int?
+  note        String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  session     WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sets        WorkoutSet[]
+
+  @@unique([sessionId, orderIndex])
+}
+
+model WorkoutSet {
+  id          String          @id @default(cuid())
+  exerciseId  String
+  setIndex    Int
+  weightKg    Float?
+  reps        Int?
+  durationSec Int?
+  distanceKm  Float?
+  calories    Float?
+  bpm         Int?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  exercise    WorkoutExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@unique([exerciseId, setIndex])
+}
+
+model Goal {
+  id          String      @id @default(cuid())
+  userId      String
+  metric      GoalMetric
+  label       String
+  description String?
+  targetValue Float
+  unit        String
+  isEnabled   Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, metric])
+}
+
+model DailyMetric {
+  id              String   @id @default(cuid())
+  userId          String
+  metricDate      DateTime
+  weightKg        Float?
+  restingHeartRate Int?
+  avgHeartRate    Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, metricDate])
+}
+
+model AiProviderConfig {
+  id           String   @id @default(cuid())
+  provider     String   @unique
+  baseUrl      String
+  model        String
+  apiKeyEnv    String
+  isEnabled    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model AiAnalysisRun {
+  id             String          @id @default(cuid())
+  userId         String
+  rangeDays      Int
+  provider       String
+  model          String
+  status         AiRunStatus     @default(RUNNING)
+  startedAt      DateTime        @default(now())
+  finishedAt     DateTime?
+  promptSnapshot String?
+  dataSnapshot   String?
+  resultJson     String?
+  resultMarkdown String?
+  errorMessage   String?
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threads        AiCoachThread[]
+}
+
+model AiCoachThread {
+  id            String           @id @default(cuid())
+  userId        String
+  analysisRunId String?
+  title         String?
+  rangeDays     Int
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysisRun   AiAnalysisRun?   @relation(fields: [analysisRunId], references: [id], onDelete: SetNull)
+  messages      AiCoachMessage[]
+}
+
+model AiCoachMessage {
+  id        String         @id @default(cuid())
+  userId    String
+  threadId  String
+  role      AiMessageRole
+  content   String
+  createdAt DateTime       @default(now())
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  thread    AiCoachThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+}
